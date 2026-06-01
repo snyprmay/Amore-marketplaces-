@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Amore Marketplace</title>
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#f43f5e" />
+    <link rel="apple-touch-icon" href="https://picsum.photos/seed/amore/192/192" />
+    <script>
+      (function() {
+        // 2. Global Error Monitoring for diagnostics dashboard
+        window.addEventListener('error', function(event) {
+          showCrashOverlay(event.error || new Error(event.message || 'Unknown network/module error'));
+        });
+        window.addEventListener('unhandledrejection', function(event) {
+          showCrashOverlay(event.reason || new Error(event.reason?.message || 'Unhandled Promise Rejection'));
+        });
+
+        function showCrashOverlay(error) {
+          try {
+            var root = document.getElementById('root') || document.body;
+            if (!root) return;
+            if (document.getElementById('crash-overlay-screen')) return;
+            
+            var msg = error ? (error.message || String(error)) : 'Unknown load error';
+            var stack = error ? (error.stack || 'No stack trace available') : '';
+            
+            var overlay = document.createElement('div');
+            overlay.id = 'crash-overlay-screen';
+            overlay.style.position = 'fixed';
+            overlay.style.inset = '0';
+            overlay.style.backgroundColor = '#0c0a09';
+            overlay.style.color = '#f43f5e';
+            overlay.style.padding = '40px';
+            overlay.style.fontFamily = 'monospace';
+            overlay.style.zIndex = '99999999';
+            overlay.style.overflow = 'auto';
+            overlay.style.display = 'flex';
+            overlay.style.alignItems = 'center';
+            overlay.style.justifyContent = 'center';
+            
+            overlay.innerHTML = `
+              <div style="max-width: 800px; width: 100%; background: #1c1917; border: 1px solid #44403c; padding: 32px; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5); text-align: left;">
+                <h2 style="color: #f43f5e; font-size: 22px; font-weight: bold; margin-top: 0; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
+                  ⚠️ Client-Side Error Caught
+                </h2>
+                <p style="color: #f5f5f4; background: #2e2a24; padding: 14px; border-radius: 6px; font-size: 14px; margin-bottom: 24px; border-left: 4px solid #e11d48; line-height: 1.5;">
+                  <strong>Error Message:</strong> ${msg}
+                </p>
+                <div style="margin-bottom: 24px;">
+                  <h3 style="color: #a8a29e; font-size: 14px; margin-bottom: 8px; font-weight: 600;">Stack Trace:</h3>
+                  <pre style="background: #0c0a09; padding: 20px; border-radius: 8px; font-size: 12px; overflow-x: auto; color: #d6d3d1; line-height: 1.6; border: 1px solid #44403c; max-height: 300px; overflow-y: auto; white-space: pre-wrap;">${stack}</pre>
+                </div>
+                <p style="color: #78716c; font-size: 11px; margin-top: 10px; line-height: 1.4;">
+                  Diagnostics system automatically loaded. Refresh and open developer console (Cmd+Option+I) for full stack trace.
+                </p>
+              </div>
+            `;
+            root.appendChild(overlay);
+          } catch(err) {
+            console.error("Crash overlay error:", err);
+          }
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

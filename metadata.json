@@ -1,0 +1,6 @@
+{
+  "name": "Amore Marketplace",
+  "description": "An elite marketplace for high-end companionship and professional services, featuring AI-powered smart matching and verified talent tiers.",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
