@@ -28,6 +28,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT UNIQUE,
+    username TEXT UNIQUE,
     password TEXT,
     name TEXT,
     age INTEGER,
@@ -362,6 +363,7 @@ db.exec(`
 `);
 
 // Migration: Add new columns if they don't exist
+try { db.exec("ALTER TABLE users ADD COLUMN username TEXT UNIQUE"); } catch (e) {}
 try { db.exec("ALTER TABLE users ADD COLUMN city TEXT"); } catch (e) {}
 try { db.exec("ALTER TABLE orders ADD COLUMN offer_id TEXT"); } catch (e) {}
 try { db.exec("ALTER TABLE orders ADD COLUMN requirements TEXT"); } catch (e) {}
@@ -428,7 +430,38 @@ async function startServer() {
 const app = express();
   const PORT = 3000;
 
-  app.use(express.json());
+  app.use(express.json({ limit: "50mb" }));
+  app.use(express.urlencoded({ limit: "50mb", extended: true }));
+
+  // Serve uploads statically
+  const uploadsDir = path.join(process.cwd(), "uploads");
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir);
+  }
+  app.use("/uploads", express.static(uploadsDir));
+
+  // File Upload API
+  app.post("/api/upload", (req, res) => {
+    try {
+      const { filename, fileData } = req.body;
+      if (!filename || !fileData) {
+        return res.status(400).json({ error: "Missing filename or fileData" });
+      }
+      const matches = fileData.match(/^data:(.+);base64,(.+)$/);
+      let base64Content = fileData;
+      if (matches && matches.length === 3) {
+        base64Content = matches[2];
+      }
+      const buffer = Buffer.from(base64Content, "base64");
+      const uniqueFilename = `${Date.now()}_${filename.replace(/\s+/g, "_")}`;
+      const filePath = path.join(uploadsDir, uniqueFilename);
+      fs.writeFileSync(filePath, buffer);
+      res.json({ url: `/uploads/${uniqueFilename}` });
+    } catch (err: any) {
+      console.error("Upload error:", err);
+      res.status(500).json({ error: err.message });
+    }
+  });
 
   // API Routes
   app.get("/api/health", (req, res) => {
@@ -600,25 +633,53 @@ const app = express();
 
   // Auth: Signup
   app.post("/api/auth/signup", (req, res) => {
-    const { email, password, name, age, role } = req.body;
+    const { email, password, name, age, role, username } = req.body;
     try {
-      const info = db.prepare("INSERT INTO users (email, password, name, age, role) VALUES (?, ?, ?, ?, ?)")
-        .run(email, password || 'password', name, age, role);
+      const info = db.prepare("INSERT INTO users (email, password, name, age, role, username) VALUES (?, ?, ?, ?, ?, ?)")
+        .run(email, password || 'password', name, age || null, role, username || null);
       const user = db.prepare("SELECT * FROM users WHERE id = ?").get(info.lastInsertRowid);
       res.json(user);
     } catch (e: any) {
-      res.status(400).json({ error: "Email already exists" });
+      res.status(400).json({ error: "Email or Username already exists" });
     }
   });
 
   // Auth: Login
   app.post("/api/auth/login", (req, res) => {
-    const { email, password } = req.body;
-    const user = db.prepare("SELECT * FROM users WHERE email = ? AND password = ?").get(email, password);
-    if (user) {
+    const { email, password, username } = req.body;
+    const identifier = email || username || "";
+    try {
+      const user = db.prepare("SELECT * FROM users WHERE (email = ? OR username = ?) AND password = ?")
+        .get(identifier, identifier, password);
+      if (user) {
+        res.json(user);
+      } else {
+        res.status(401).json({ error: "Invalid credentials" });
+      }
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Auth: Google Sign-In (Simulated proxy)
+  app.post("/api/auth/google", (req, res) => {
+    const { email, name, avatarUrl, username, role } = req.body;
+    try {
+      let user = db.prepare("SELECT * FROM users WHERE email = ?").get(email) as any;
+      if (user) {
+        return res.json(user);
+      }
+      
+      const generatedUsername = username || email.split("@")[0] + Math.floor(Math.random() * 1000);
+      const info = db.prepare(`
+        INSERT INTO users (email, password, name, avatar_url, username, role, status)
+        VALUES (?, 'google_oauth_bypass_secure_token', ?, ?, ?, ?, 'pending_onboarding')
+      `).run(email, name, avatarUrl, generatedUsername, role || 'finder');
+      
+      user = db.prepare("SELECT * FROM users WHERE id = ?").get(info.lastInsertRowid);
       res.json(user);
-    } else {
-      res.status(401).json({ error: "Invalid credentials" });
+    } catch (e: any) {
+      res.status(400).json({ error: e.message || "Failed to authenticate with Google" });
     }
   });
 
